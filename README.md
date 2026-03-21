@@ -1,12 +1,12 @@
 # AI Code Reviewer
 
-<p align="center">
-  <img src="./docs/demo.gif" alt="AI Code Reviewer Demo" width="800">
-</p>
+![CI](https://github.com/faizkhairi/ai-code-reviewer/actions/workflows/ci.yml/badge.svg)
 
-> **📸 Screenshot placeholder** — See [docs/CAPTURE_INSTRUCTIONS.md](./docs/CAPTURE_INSTRUCTIONS.md) for capture instructions
+Get instant AI-powered code reviews with streaming output.
 
-Get instant AI-powered code reviews with streaming output. Choose between OpenAI GPT-4o and Claude Sonnet, select a review focus (general, security, performance, or bug detection), and receive detailed, actionable feedback.
+![AI Code Reviewer](docs/screenshot.png)
+
+Choose between OpenAI GPT-4o and Claude Sonnet, select a review focus (general, security, performance, or bug detection), and receive detailed, actionable feedback.
 
 ## Features
 
