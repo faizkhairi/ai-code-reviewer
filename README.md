@@ -4,6 +4,8 @@
 
 Get instant AI-powered code reviews with streaming output.
 
+**[Live demo](https://ai-code-reviewer-two-pi.vercel.app)**
+
 ![AI Code Reviewer](docs/screenshot.png)
 
 Choose between OpenAI GPT-4o and Claude Sonnet, select a review focus (general, security, performance, or bug detection), and receive detailed, actionable feedback.
