@@ -1,40 +1,32 @@
 import { streamText } from 'ai';
 import { createOpenAI } from '@ai-sdk/openai';
 import { createAnthropic } from '@ai-sdk/anthropic';
-import { getSystemPrompt, type ReviewType } from '@/lib/prompts';
-import type { Provider } from '@/lib/providers';
+import { getSystemPrompt } from '@/lib/prompts';
+import { validateReviewRequest } from '@/lib/review-request';
 
+// Live reviews are bring-your-own-key only. The server's provider keys are
+// reserved for the signed GitHub App job (/api/jobs/review-pr) and are never
+// spent on anonymous requests. Demo mode runs entirely in the browser.
 export async function POST(req: Request) {
-  const { code, language, provider, reviewType } = (await req.json()) as {
-    code: string;
-    language: string;
-    provider: Provider;
-    reviewType: ReviewType;
-  };
-
-  if (!code || !language || !provider || !reviewType) {
-    return Response.json({ error: 'Missing required fields' }, { status: 400 });
-  }
-
-  const visitorKey = req.headers.get('x-api-key') ?? undefined;
-  const openaiKey = visitorKey || process.env.OPENAI_API_KEY || '';
-  const anthropicKey = visitorKey || process.env.ANTHROPIC_API_KEY || '';
-
-  if (!visitorKey && !process.env.OPENAI_API_KEY && !process.env.ANTHROPIC_API_KEY) {
+  const apiKey = req.headers.get('x-api-key')?.trim();
+  if (!apiKey) {
     return Response.json(
-      { error: 'No API key available. Use demo mode or provide your own key.' },
-      { status: 422 },
+      { error: 'An API key is required for live reviews. Use demo mode or provide your own key.' },
+      { status: 401 },
     );
   }
 
-  let model;
-  if (provider === 'openai') {
-    const client = createOpenAI({ apiKey: openaiKey });
-    model = client('gpt-4o');
-  } else {
-    const client = createAnthropic({ apiKey: anthropicKey });
-    model = client('claude-sonnet-4-5-20250929');
+  const body = await req.json().catch(() => null);
+  const parsed = validateReviewRequest(body);
+  if (!parsed.ok) {
+    return Response.json({ error: parsed.error }, { status: parsed.status });
   }
+  const { code, language, provider, reviewType } = parsed.value;
+
+  const model =
+    provider === 'openai'
+      ? createOpenAI({ apiKey })('gpt-4o')
+      : createAnthropic({ apiKey })('claude-sonnet-4-5-20250929');
 
   const result = streamText({
     model,

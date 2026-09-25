@@ -87,7 +87,12 @@ export default function Home() {
       return;
     }
 
-    // BYOK mode — live API call
+    // BYOK mode: live API call with the visitor's own key
+    if (!apiKey.trim()) {
+      setReview('Error: Add your OpenAI or Anthropic API key to run a live review, or switch to demo mode.');
+      return;
+    }
+
     abortRef.current?.abort();
     const controller = new AbortController();
     abortRef.current = controller;
@@ -100,7 +105,7 @@ export default function Home() {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          ...(apiKey ? { 'X-API-Key': apiKey } : {}),
+          'X-API-Key': apiKey,
         },
         body: JSON.stringify({ code, language, provider, reviewType }),
         signal: controller.signal,

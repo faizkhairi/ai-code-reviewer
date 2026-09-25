@@ -40,6 +40,12 @@ Choose between OpenAI GPT-4o and Claude Sonnet, select a review focus (general, 
   - [OpenAI API key](https://platform.openai.com/api-keys)
   - [Anthropic API key](https://console.anthropic.com/)
 
+### How keys are used
+
+- **Demo mode** replays pre-computed reviews in the browser. No API call is made.
+- **Live mode** is bring-your-own-key: the key you enter is sent as `X-API-Key` and used for that request only. `/api/review` returns 401 without it, so the server's keys are never spent on anonymous traffic. Requests are capped at 20,000 characters of code.
+- **Server keys** (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY` in `.env`) are used only by the GitHub App PR-review job, which verifies a QStash signature before running.
+
 ### Setup
 
 ```bash
