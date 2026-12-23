@@ -1,4 +1,6 @@
 import { auth } from "@/lib/auth"
+import { isAuthConfigured } from "@/lib/auth-config"
+import AuthDisabled from "@/components/auth-disabled"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import Link from "next/link"
@@ -8,6 +10,8 @@ export default async function InstallPage({
 }: {
   searchParams: Promise<{ success?: string; error?: string }>
 }) {
+  if (!isAuthConfigured()) return <AuthDisabled />
+
   const session = await auth()
   if (!session?.user?.id) redirect("/login")
 
