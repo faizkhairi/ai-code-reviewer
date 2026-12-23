@@ -3,10 +3,13 @@
 import { useState } from 'react';
 import HistoryList from '@/components/HistoryList';
 import ReviewOutput from '@/components/ReviewOutput';
-import type { ReviewEntry } from '@/lib/history';
+import { useHistoryEntries } from '@/lib/use-history';
 
 export default function HistoryPage() {
-  const [selected, setSelected] = useState<ReviewEntry | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const entries = useHistoryEntries();
+  // Derived from the store, so a deleted or cleared review leaves the detail pane
+  const selected = entries?.find((e) => e.id === selectedId) ?? null;
 
   return (
     <div className="flex flex-col gap-6">
@@ -18,7 +21,7 @@ export default function HistoryPage() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <HistoryList onSelect={setSelected} />
+        <HistoryList onSelect={(entry) => setSelectedId(entry.id)} />
         <div>
           {selected ? (
             <div className="flex flex-col gap-4">

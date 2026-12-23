@@ -1,39 +1,33 @@
 'use client';
 
-import { useCallback, useSyncExternalStore } from 'react';
-import { getHistory, deleteFromHistory, clearHistory, type ReviewEntry } from '@/lib/history';
-
-// Reactive store for history — triggers re-render on mutations
-const listeners = new Set<() => void>();
-function emitChange() {
-  listeners.forEach((l) => l());
-}
+import { deleteFromHistory, clearHistory, type ReviewEntry } from '@/lib/history';
+import { useHistoryEntries } from '@/lib/use-history';
 
 interface HistoryListProps {
   onSelect: (entry: ReviewEntry) => void;
 }
 
 export default function HistoryList({ onSelect }: HistoryListProps) {
-  const subscribe = useCallback((listener: () => void) => {
-    listeners.add(listener);
-    return () => listeners.delete(listener);
-  }, []);
-
-  const entries = useSyncExternalStore(
-    subscribe,
-    () => getHistory(),
-    () => [] as ReviewEntry[]
-  );
+  const entries = useHistoryEntries();
 
   function handleDelete(id: string) {
     deleteFromHistory(id);
-    emitChange();
   }
 
   function handleClear() {
     if (!confirm('Clear all review history?')) return;
     clearHistory();
-    emitChange();
+  }
+
+  if (entries === null) {
+    return (
+      <div
+        aria-busy="true"
+        className="flex h-64 items-center justify-center rounded-xl border border-dashed border-zinc-200 text-zinc-400 dark:border-zinc-700"
+      >
+        <p>Loading history</p>
+      </div>
+    );
   }
 
   if (entries.length === 0) {
