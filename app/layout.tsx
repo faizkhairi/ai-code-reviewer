@@ -1,7 +1,9 @@
 import type { Metadata } from 'next';
 import { Geist, Geist_Mono } from 'next/font/google';
 import Link from 'next/link';
+import { connection } from 'next/server';
 import { auth, signOut } from '@/lib/auth';
+import { AUTH_DISABLED_NOTE, isAuthConfigured } from '@/lib/auth-config';
 import './globals.css';
 
 const geistSans = Geist({ variable: '--font-geist-sans', subsets: ['latin'] });
@@ -15,7 +17,10 @@ export const metadata: Metadata = {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const session = await auth();
+  // Read the auth env per request, not once at build time.
+  await connection();
+  const authEnabled = isAuthConfigured();
+  const session = authEnabled ? await auth() : null;
 
   return (
     <html lang="en">
@@ -38,7 +43,9 @@ export default async function RootLayout({
               >
                 History
               </Link>
-              {session ? (
+              {!authEnabled ? (
+                <span className="hidden text-xs text-zinc-400 sm:inline">{AUTH_DISABLED_NOTE}</span>
+              ) : session ? (
                 <>
                   <Link
                     href="/reviews"
@@ -80,9 +87,13 @@ export default async function RootLayout({
         <main className="mx-auto max-w-5xl px-4 py-8">{children}</main>
         <footer className="border-t border-zinc-200 py-6 text-center text-xs text-zinc-400 dark:border-zinc-800">
           Built with Next.js + Vercel AI SDK ·{' '}
-          <Link href="/github/install" className="hover:underline">
-            Install GitHub Bot
-          </Link>
+          {authEnabled ? (
+            <Link href="/github/install" className="hover:underline">
+              Install GitHub Bot
+            </Link>
+          ) : (
+            AUTH_DISABLED_NOTE
+          )}
         </footer>
       </body>
     </html>

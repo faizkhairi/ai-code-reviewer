@@ -69,6 +69,8 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) and start reviewing code.
 
+GitHub sign-in and the bot install pages are offered only when `AUTH_SECRET`, `AUTH_GITHUB_ID` and `AUTH_GITHUB_SECRET` are all set. Without them the reviewer still works and the UI says sign-in is not enabled.
+
 ## Project Structure
 
 ```

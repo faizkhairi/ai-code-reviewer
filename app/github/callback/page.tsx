@@ -1,4 +1,6 @@
 import { auth } from "@/lib/auth"
+import { isAuthConfigured } from "@/lib/auth-config"
+import AuthDisabled from "@/components/auth-disabled"
 import { redirect } from "next/navigation"
 import { db } from "@/lib/db"
 import { getGitHubApp } from "@/lib/github"
@@ -10,6 +12,8 @@ export default async function CallbackPage({
 }: {
   searchParams: Promise<{ installation_id?: string; setup_action?: string }>
 }) {
+  if (!isAuthConfigured()) return <AuthDisabled />
+
   const session = await auth()
   if (!session?.user?.id) redirect("/login")
 
