@@ -4,7 +4,10 @@ import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
 import HistoryList from '@/components/HistoryList';
 import HistoryPage from '@/app/history/page';
-import { addToHistory, getHistory, getHistorySnapshot } from '@/lib/history';
+import { addToHistory, getHistory, getHistorySnapshot, subscribeHistory } from '@/lib/history';
+
+// Make React report state updates that happen outside act()
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const STORAGE_KEY = 'ai-code-reviewer-history';
 
@@ -109,11 +112,48 @@ describe('HistoryList', () => {
     expect(screen.getByText('2 reviews')).toBeInTheDocument();
   });
 
-  it('removes its storage listener on unmount', () => {
+  it('removes the same storage listener it added on unmount', () => {
+    const add = vi.spyOn(window, 'addEventListener');
     const remove = vi.spyOn(window, 'removeEventListener');
     const { unmount } = render(<HistoryList onSelect={() => {}} />);
+    const added = add.mock.calls.filter((c) => c[0] === 'storage').map((c) => c[1]);
+    expect(added).toHaveLength(1);
     unmount();
-    expect(remove).toHaveBeenCalledWith('storage', expect.any(Function));
+    const removed = remove.mock.calls.filter((c) => c[0] === 'storage').map((c) => c[1]);
+    expect(removed).toEqual(added);
+  });
+
+  it('stops notifying a listener after it unsubscribes', () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeHistory(listener);
+    addToHistory({ code: 'a', language: 'go', provider: 'openai', reviewType: 'general', review: 'ok' });
+    expect(listener).toHaveBeenCalledTimes(1);
+    unsubscribe();
+    addToHistory({ code: 'b', language: 'go', provider: 'openai', reviewType: 'general', review: 'ok' });
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the empty state after Clear all', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([entry]));
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    render(<HistoryList onSelect={() => {}} />);
+    expect(screen.getByText('1 reviews')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getByText(/No reviews yet/)).toBeInTheDocument();
+  });
+
+  it('keeps the list when Clear all is cancelled', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([entry]));
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<HistoryList onSelect={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(screen.getByText('1 reviews')).toBeInTheDocument();
+  });
+
+  it('skips malformed stored items', () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([null, 7, { code: 'no id' }, entry]));
+    render(<HistoryList onSelect={() => {}} />);
+    expect(screen.getByText('1 reviews')).toBeInTheDocument();
   });
 
   it('server-renders a loading state and hydrates to the stored reviews', async () => {

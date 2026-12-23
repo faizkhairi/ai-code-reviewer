@@ -15,12 +15,16 @@ const STORAGE_KEY = 'ai-code-reviewer-history';
 const MAX_ENTRIES = 50;
 const EMPTY_HISTORY: readonly ReviewEntry[] = [];
 
-/** Parses the stored value; anything that is not a JSON array counts as empty. */
+/** Parses the stored value; anything that is not a JSON array of entries counts as empty. */
 function parseEntries(raw: string | null): ReviewEntry[] | null {
   if (!raw) return null;
   try {
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as ReviewEntry[]) : null;
+    if (!Array.isArray(parsed)) return null;
+    // Drop malformed items (null, numbers, objects without an id)
+    return parsed.filter(
+      (e): e is ReviewEntry => typeof e === 'object' && e !== null && typeof e.id === 'string',
+    );
   } catch {
     return null;
   }
