@@ -24,6 +24,36 @@ export function getHistory(): ReviewEntry[] {
   }
 }
 
+const EMPTY_HISTORY: ReviewEntry[] = [];
+let cachedRaw: string | null = null;
+let cachedEntries: ReviewEntry[] = EMPTY_HISTORY;
+
+/**
+ * Stable snapshot for useSyncExternalStore: returns the same array until the
+ * stored value changes, so React does not see a new value on every render.
+ */
+export function getHistorySnapshot(): ReviewEntry[] {
+  if (typeof window === 'undefined') return EMPTY_HISTORY;
+  let raw: string | null;
+  try {
+    raw = localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return EMPTY_HISTORY;
+  }
+  if (raw === cachedRaw) return cachedEntries;
+  cachedRaw = raw;
+  try {
+    cachedEntries = raw ? JSON.parse(raw) : EMPTY_HISTORY;
+  } catch {
+    cachedEntries = EMPTY_HISTORY;
+  }
+  return cachedEntries;
+}
+
+export function getServerHistorySnapshot(): ReviewEntry[] {
+  return EMPTY_HISTORY;
+}
+
 export function addToHistory(entry: Omit<ReviewEntry, 'id' | 'timestamp'>): ReviewEntry {
   const full: ReviewEntry = {
     ...entry,
