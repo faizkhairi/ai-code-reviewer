@@ -13,45 +13,67 @@ export interface ReviewEntry {
 
 const STORAGE_KEY = 'ai-code-reviewer-history';
 const MAX_ENTRIES = 50;
+const EMPTY_HISTORY: readonly ReviewEntry[] = [];
 
-export function getHistory(): ReviewEntry[] {
-  if (typeof window === 'undefined') return [];
+/** Parses the stored value; anything that is not a JSON array counts as empty. */
+function parseEntries(raw: string | null): ReviewEntry[] | null {
+  if (!raw) return null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ReviewEntry[]) : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-const EMPTY_HISTORY: ReviewEntry[] = [];
+function readRaw(): string | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return localStorage.getItem(STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** A fresh, mutable copy of the stored history. */
+export function getHistory(): ReviewEntry[] {
+  return parseEntries(readRaw()) ?? [];
+}
+
 let cachedRaw: string | null = null;
-let cachedEntries: ReviewEntry[] = EMPTY_HISTORY;
+let cachedEntries: readonly ReviewEntry[] = EMPTY_HISTORY;
 
 /**
  * Stable snapshot for useSyncExternalStore: returns the same array until the
  * stored value changes, so React does not see a new value on every render.
  */
-export function getHistorySnapshot(): ReviewEntry[] {
-  if (typeof window === 'undefined') return EMPTY_HISTORY;
-  let raw: string | null;
-  try {
-    raw = localStorage.getItem(STORAGE_KEY);
-  } catch {
-    return EMPTY_HISTORY;
-  }
+export function getHistorySnapshot(): readonly ReviewEntry[] {
+  const raw = readRaw();
   if (raw === cachedRaw) return cachedEntries;
   cachedRaw = raw;
-  try {
-    cachedEntries = raw ? JSON.parse(raw) : EMPTY_HISTORY;
-  } catch {
-    cachedEntries = EMPTY_HISTORY;
-  }
+  cachedEntries = parseEntries(raw) ?? EMPTY_HISTORY;
   return cachedEntries;
 }
 
-export function getServerHistorySnapshot(): ReviewEntry[] {
-  return EMPTY_HISTORY;
+/** Server and hydration snapshot: null means history has not been read yet. */
+export function getServerHistorySnapshot(): null {
+  return null;
+}
+
+const listeners = new Set<() => void>();
+
+function emitChange(): void {
+  listeners.forEach((listener) => listener());
+}
+
+/** Subscribes to history changes from this tab and from other tabs. */
+export function subscribeHistory(listener: () => void): () => void {
+  listeners.add(listener);
+  window.addEventListener('storage', listener);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', listener);
+  };
 }
 
 export function addToHistory(entry: Omit<ReviewEntry, 'id' | 'timestamp'>): ReviewEntry {
@@ -64,14 +86,17 @@ export function addToHistory(entry: Omit<ReviewEntry, 'id' | 'timestamp'>): Revi
   history.unshift(full);
   if (history.length > MAX_ENTRIES) history.length = MAX_ENTRIES;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+  emitChange();
   return full;
 }
 
 export function deleteFromHistory(id: string): void {
   const history = getHistory().filter((e) => e.id !== id);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+  emitChange();
 }
 
 export function clearHistory(): void {
   localStorage.removeItem(STORAGE_KEY);
+  emitChange();
 }
